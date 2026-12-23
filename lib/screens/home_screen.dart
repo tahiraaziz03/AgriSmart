@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:animate_do/animate_do.dart'; // Premium animations package
@@ -68,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     AppLang.watch(context);
     return Scaffold(
+      floatingActionButton: const _BotButton(),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -272,17 +274,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                     FadeInUp(
                                       duration: const Duration(milliseconds: 800),
                                       delay: const Duration(milliseconds: 1000),
-                                      child: Row(
+                                      child: Column(
                                         children: [
-                                          _buildTool('💬', 'chatbot', const ChatScreen()),
-                                          const SizedBox(width: 12),
-                                          _buildTool('🍂', 'disease', const DiseaseScreen()),
-                                          const SizedBox(width: 12),
-                                          _buildTool('💰', 'mandi', const MandiScreen()),
+                                          _buildTool(
+                                            icon: const Icon(Icons.photo_camera_rounded,
+                                                color: Color(0xFF80D8FF), size: 28),
+                                            color: const Color(0xFF80D8FF),
+                                            titleKey: 'scan_leaf',
+                                            subtitleKey: 'scan_leaf_sub',
+                                            screen: const DiseaseScreen(),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _buildTool(
+                                            icon: const Center(
+                                                child: Text('💰', style: TextStyle(fontSize: 26))),
+                                            color: const Color(0xFFFFE082),
+                                            titleKey: 'mandi',
+                                            subtitleKey: 'mandi_sub',
+                                            screen: const MandiScreen(),
+                                          ),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(height: 20),
+                                    // Room so the AI Bot button doesn't cover the last card
+                                    const SizedBox(height: 90),
                                   ],
                                 ),
                               ),
@@ -317,38 +332,55 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildTool(String emoji, String titleKey, Widget screen) {
-    return Expanded(
-      child: Material(
-        color: Colors.white.withOpacity(0.14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: Colors.white.withOpacity(0.25)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.push(
-              context, MaterialPageRoute(builder: (_) => screen)),
-          child: SizedBox(
-            height: 104,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 26)),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(tr(titleKey),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
+  Widget _buildTool({
+    required Widget icon,
+    required Color color,
+    required String titleKey,
+    required String subtitleKey,
+    required Widget screen,
+  }) {
+    return Material(
+      color: Colors.white.withOpacity(0.1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: color.withOpacity(0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => screen)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color.withOpacity(0.2),
                 ),
-              ],
-            ),
+                child: icon,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr(titleKey),
+                        style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
+                    Text(tr(subtitleKey),
+                        style: GoogleFonts.poppins(
+                            fontSize: 12, color: Colors.white70)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, color: color, size: 22),
+            ],
           ),
         ),
       ),
@@ -376,6 +408,119 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Text(label,
                 style: GoogleFonts.poppins(fontSize: 12, color: Colors.white60)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating AI chat button: glowing rings, a gently nodding farmer and a
+/// "typing" bubble, so it reads as a chat bot without any text.
+class _BotButton extends StatefulWidget {
+  const _BotButton();
+
+  @override
+  State<_BotButton> createState() => _BotButtonState();
+}
+
+class _BotButtonState extends State<_BotButton>
+    with SingleTickerProviderStateMixin {
+  static const _mint = Color(0xFF69F0AE);
+
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _ring(double phase) {
+    final p = (_ctrl.value + phase) % 1.0;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Transform.scale(
+          scale: 1 + p * 0.5,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _mint.withOpacity((1 - p) * 0.35),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(int i) {
+    final wave = math.sin((_ctrl.value * 2 - i * 0.15) * 2 * math.pi);
+    return Transform.translate(
+      offset: Offset(0, -3 * math.max(0.0, wave)),
+      child: Container(
+        width: 5,
+        height: 5,
+        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+        decoration: const BoxDecoration(color: _mint, shape: BoxShape.circle),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    AppLang.watch(context);
+    return Padding(
+      padding: const EdgeInsets.all(10), // room for the rings
+      child: SizedBox(
+        width: 76,
+        height: 76,
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _ring(0),
+              _ring(0.5),
+              Positioned.fill(
+                child: FloatingActionButton(
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const ChatScreen())),
+                  tooltip: tr('chatbot_sub'),
+                  backgroundColor: Colors.white,
+                  elevation: 8,
+                  shape: const CircleBorder(
+                    side: BorderSide(color: _mint, width: 3),
+                  ),
+                  child: Transform.rotate(
+                    angle: 0.07 * math.sin(_ctrl.value * 2 * math.pi),
+                    child: Image.asset('assets/farmer.png',
+                        width: 64, height: 64),
+                  ),
+                ),
+              ),
+              PositionedDirectional(
+                top: -8,
+                end: -8,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A3D0A),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [_dot(0), _dot(1), _dot(2)],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
