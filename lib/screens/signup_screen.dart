@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/app_lang.dart';
+import '../widgets/lang_button.dart';
 import 'login_screen.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -63,7 +65,7 @@ class _SignupScreenState extends State<SignupScreen>
         data: {'full_name': _nameCtrl.text.trim()},
       );
       if (mounted) {
-        _showNotification('Account created! Please sign in.', const Color(0xFF2E7D32), '✅ ');
+        _showNotification(tr('created'), const Color(0xFF2E7D32), '✅ ');
         Navigator.pushReplacement(
           context,
           PageRouteBuilder(
@@ -76,9 +78,9 @@ class _SignupScreenState extends State<SignupScreen>
       }
     } on AuthException catch (e) {
       // Catches explicit validation failures from Supabase (e.g., "Email already registered")
-      if (mounted) _showNotification(e.message, const Color(0xFFB71C1C), '⚠️ ');
+      if (mounted) _showNotification(authError(e.message), const Color(0xFFB71C1C), '⚠️ ');
     } catch (e) {
-      if (mounted) _showNotification('Signup failed. Try again.', const Color(0xFFB71C1C), '⚠️ ');
+      if (mounted) _showNotification(tr('signup_fail'), const Color(0xFFB71C1C), '⚠️ ');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -99,6 +101,7 @@ class _SignupScreenState extends State<SignupScreen>
 
   @override
   Widget build(BuildContext context) {
+    AppLang.watch(context);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -127,7 +130,10 @@ class _SignupScreenState extends State<SignupScreen>
                       key: _formKey, // Form key registration
                       child: Column(
                         children: [
-                          const SizedBox(height: 10),
+                          const Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: LangButton(),
+                          ),
                           AnimatedBuilder(
                             animation: _floatAnim,
                             builder: (_, __) => Transform.translate(
@@ -162,9 +168,9 @@ class _SignupScreenState extends State<SignupScreen>
                                 fontSize: 34,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
-                                letterSpacing: 1.2,
+                                letterSpacing: AppLang.spacing(1.2),
                               )),
-                          Text('Join the smart farming revolution',
+                          Text(tr('join'),
                               style: GoogleFonts.poppins(
                                   fontSize: 13, color: Colors.white60)),
                           const SizedBox(height: 32),
@@ -179,36 +185,36 @@ class _SignupScreenState extends State<SignupScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Create Account 🚀',
+                                Text(tr('create_title'),
                                     style: GoogleFonts.poppins(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white)),
                                 const SizedBox(height: 6),
-                                Text('Fill in the details below',
+                                Text(tr('fill_details'),
                                     style: GoogleFonts.poppins(
                                         fontSize: 13, color: Colors.white54)),
                                 const SizedBox(height: 28),
                                 _buildGlassField(
                                   controller: _nameCtrl,
-                                  label: 'Full Name',
+                                  label: tr('full_name'),
                                   icon: Icons.person_outline_rounded,
                                   validator: (v) {
-                                    if (v == null || v.trim().isEmpty) return 'Please tell us your name';
-                                    if (v.trim().length < 2) return 'Name is too short';
+                                    if (v == null || v.trim().isEmpty) return tr('name_req');
+                                    if (v.trim().length < 2) return tr('name_short');
                                     return null;
                                   },
                                 ),
                                 const SizedBox(height: 16),
                                 _buildGlassField(
                                   controller: _emailCtrl,
-                                  label: 'Email Address',
+                                  label: tr('email'),
                                   icon: Icons.alternate_email_rounded,
                                   keyboardType: TextInputType.emailAddress,
                                   validator: (v) {
-                                    if (v == null || v.trim().isEmpty) return 'Email is required';
+                                    if (v == null || v.trim().isEmpty) return tr('email_req');
                                     if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v.trim())) {
-                                      return 'Enter a valid email address';
+                                      return tr('email_bad');
                                     }
                                     return null;
                                   },
@@ -216,12 +222,12 @@ class _SignupScreenState extends State<SignupScreen>
                                 const SizedBox(height: 16),
                                 _buildGlassField(
                                   controller: _passCtrl,
-                                  label: 'Password',
+                                  label: tr('password'),
                                   icon: Icons.lock_outline_rounded,
                                   obscure: _obscurePass,
                                   validator: (v) {
-                                    if (v == null || v.trim().isEmpty) return 'Password cannot be blank';
-                                    if (v.trim().length < 6) return 'Password must be at least 6 characters';
+                                    if (v == null || v.trim().isEmpty) return tr('pass_req');
+                                    if (v.trim().length < 6) return tr('pass_short');
                                     return null;
                                   },
                                   suffix: IconButton(
@@ -256,11 +262,11 @@ class _SignupScreenState extends State<SignupScreen>
                                             child: CircularProgressIndicator(
                                                 color: Colors.white,
                                                 strokeWidth: 2.5))
-                                        : Text('Create Account',
+                                        : Text(tr('create'),
                                             style: GoogleFonts.poppins(
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w700,
-                                                letterSpacing: 0.5)),
+                                                letterSpacing: AppLang.spacing(0.5))),
                                   ),
                                 ),
                               ],
@@ -270,12 +276,12 @@ class _SignupScreenState extends State<SignupScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text('Already have an account? ',
+                              Text(tr('have_account'),
                                   style: GoogleFonts.poppins(
                                       color: Colors.white60, fontSize: 14)),
                               GestureDetector(
                                 onTap: () => Navigator.pop(context),
-                                child: Text('Sign In',
+                                child: Text(tr('signin'),
                                     style: GoogleFonts.poppins(
                                       color: const Color(0xFF81C784),
                                       fontSize: 14,

@@ -1,9 +1,15 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from typing import Literal
+from collections import defaultdict
 import joblib
+import json
 import numpy as np
 import os
+import time
+import urllib.error
+import urllib.request
 
 # ================================
 # AgriSmart - Crop Recommendation API
@@ -53,7 +59,7 @@ def load_models():
 class CropInput(BaseModel):
     nitrogen: float = Field(..., ge=0, le=200, description="Nitrogen content (N)")
     phosphorus: float = Field(..., ge=0, le=200, description="Phosphorus content (P)")
-    potassium: float = Field(..., ge=0, le=200, description="Potassium content (K)")
+    potassium: float = Field(..., ge=0, le=250, description="Potassium content (K)")
     temperature: float = Field(..., ge=0, le=60, description="Temperature in Celsius")
     humidity: float = Field(..., ge=0, le=100, description="Humidity percentage")
     ph: float = Field(..., ge=0, le=14, description="Soil pH level")
@@ -163,6 +169,126 @@ def get_all_crops():
         "total_crops": len(crops),
         "crops": crops
     }
+
+
+# ================================
+# AI: farming chatbot and leaf disease check (Google Gemini)
+# Set GEMINI_API_KEY in the server's environment variables, never in the app.
+# ================================
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://tsuvznzozqcbpozdyloh.supabase.co")
+# Publishable key: safe to be public, the app ships with it too
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_qVfnBtV_dbSkfp4MU-xhZA_7Qy1eZDc")
+
+MAX_REQUESTS = 20  # per user
+WINDOW_SECONDS = 600
+recent_requests = defaultdict(list)
+
+SAFETY_RULES = (
+    "Write plain text with no markdown. Never give pesticide or chemical doses or "
+    "mixing instructions: say to follow the product label and ask the local "
+    "agriculture department. If you are not sure, say so."
+)
+CHAT_PROMPT = (
+    "You are AgriSmart, a farming assistant for farmers in Pakistan. Answer only "
+    "questions about farming, in short and simple words. " + SAFETY_RULES
+)
+DISEASE_PROMPT = (
+    "You look at photos of plant leaves for farmers in Pakistan. Say in short lines: "
+    "the plant, the most likely problem or that the leaf looks healthy, how sure you "
+    "are (low, medium or high), the signs you see, and what to do next. If the photo "
+    "is not a plant or is unclear, say so and ask for a better photo. " + SAFETY_RULES
+)
+LANGUAGES = {"ur": "Urdu, in Urdu script", "en": "English"}
+
+
+def current_user(authorization: str = Header("")) -> str:
+    """Check the Supabase login so strangers can't use up the AI quota."""
+    request = urllib.request.Request(
+        f"{SUPABASE_URL}/auth/v1/user",
+        headers={"apikey": SUPABASE_KEY, "Authorization": authorization},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            user_id = json.load(response)["id"]
+    except urllib.error.HTTPError:
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    except Exception:
+        raise HTTPException(status_code=502, detail="Could not check the login")
+
+    now = time.time()
+    recent = [t for t in recent_requests[user_id] if now - t < WINDOW_SECONDS]
+    if len(recent) >= MAX_REQUESTS:
+        raise HTTPException(status_code=429, detail="Too many requests")
+    recent_requests[user_id] = recent + [now]
+    return user_id
+
+
+def ask_gemini(prompt: str, language: str, contents: list) -> str:
+    if not GEMINI_API_KEY:
+        raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not set")
+    system = f"{prompt} Answer in {LANGUAGES[language]}."
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+        data=json.dumps({
+            "system_instruction": {"parts": [{"text": system}]},
+            "contents": contents,
+        }).encode(),
+        headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=50) as response:
+            data = json.load(response)
+        parts = data["candidates"][0]["content"]["parts"]
+        reply = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+    except urllib.error.HTTPError as e:
+        print("Gemini error", e.code, e.read()[:500])
+        raise HTTPException(status_code=429 if e.code == 429 else 502, detail="AI request failed")
+    except Exception as e:
+        print("Gemini error", repr(e))
+        raise HTTPException(status_code=502, detail="AI request failed")
+    if not reply:
+        raise HTTPException(status_code=502, detail="AI gave no answer")
+    return reply
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "model"]
+    text: str = Field(..., min_length=1, max_length=8000)
+
+
+class ChatInput(BaseModel):
+    messages: list[ChatMessage] = Field(..., min_length=1, max_length=10)
+    language: Literal["en", "ur"] = "en"
+
+
+class DiseaseInput(BaseModel):
+    image: str = Field(..., min_length=1, max_length=7_000_000, description="Base64 image")
+    mime_type: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
+    language: Literal["en", "ur"] = "en"
+
+
+@app.post("/chat")
+def chat(data: ChatInput, user: str = Depends(current_user)):
+    messages = data.messages
+    # Gemini expects the conversation to start with the user
+    while messages and messages[0].role != "user":
+        messages = messages[1:]
+    if not messages:
+        raise HTTPException(status_code=422, detail="No question")
+    contents = [{"role": m.role, "parts": [{"text": m.text}]} for m in messages]
+    return {"reply": ask_gemini(CHAT_PROMPT, data.language, contents)}
+
+
+@app.post("/disease")
+def check_disease(data: DiseaseInput, user: str = Depends(current_user)):
+    contents = [{"role": "user", "parts": [
+        {"inline_data": {"mime_type": data.mime_type, "data": data.image}},
+        {"text": "What is wrong with this plant?"},
+    ]}]
+    return {"reply": ask_gemini(DISEASE_PROMPT, data.language, contents)}
 
 
 # ================================
