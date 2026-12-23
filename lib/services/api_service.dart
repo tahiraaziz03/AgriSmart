@@ -22,7 +22,7 @@ class ApiService {
   // Local backend: flutter run --dart-define=API_URL=http://localhost:8000
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'https://agrismart-production-c589.up.railway.app',
+    defaultValue: 'https://agrismartgit.vercel.app',
   );
 
   /// Asks the server, and uses the model on the phone if it can't be reached.
