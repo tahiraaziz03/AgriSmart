@@ -64,6 +64,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/crop_model.json
+    - assets/logo.png
+    - assets/farmer.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

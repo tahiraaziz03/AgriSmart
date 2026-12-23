@@ -253,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ),
                 ],
               ),
-              child: const Center(child: Text('🌾', style: TextStyle(fontSize: 22))),
+              child: Image.asset('assets/logo.png'),
             ),
           ),
           const SizedBox(width: 14),

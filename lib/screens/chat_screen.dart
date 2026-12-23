@@ -54,7 +54,13 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: _messages.isEmpty
                 ? ListView(padding: const EdgeInsets.all(20), children: [
+                    Center(
+                      child: Image.asset('assets/farmer.png',
+                          width: 120, height: 120),
+                    ),
+                    const SizedBox(height: 16),
                     Text(tr('chat_intro'),
+                        textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 16, height: 1.6)),
                     const SizedBox(height: 16),
                     for (final key in ['chat_q1', 'chat_q2', 'chat_q3'])
@@ -112,22 +118,34 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _bubble(ChatMessage m) => Align(
-        alignment: m.fromUser
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 440),
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: m.fromUser ? const Color(0xFF2E7D32) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: SelectableText(m.text,
-              style: TextStyle(
-                  height: 1.6,
-                  color: m.fromUser ? Colors.white : Colors.black87)),
+  Widget _bubble(ChatMessage m) => Row(
+        mainAxisAlignment:
+            m.fromUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!m.fromUser) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child:
+                  Image.asset('assets/farmer.png', width: 40, height: 40),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(child: _bubbleText(m)),
+        ],
+      );
+
+  Widget _bubbleText(ChatMessage m) => Container(
+        constraints: const BoxConstraints(maxWidth: 440),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: m.fromUser ? const Color(0xFF2E7D32) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
         ),
+        child: SelectableText(m.text,
+            style: TextStyle(
+                height: 1.6,
+                color: m.fromUser ? Colors.white : Colors.black87)),
       );
 }

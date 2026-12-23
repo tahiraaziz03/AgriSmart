@@ -167,9 +167,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                                 ),
                                               ],
                                             ),
-                                            child: const Center(
-                                              child: Text('🌾', style: TextStyle(fontSize: 56)),
-                                            ),
+                                            child: Image.asset('assets/logo.png'),
                                           ),
                                         ),
                                       ),
